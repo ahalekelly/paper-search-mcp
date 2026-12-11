@@ -1,5 +1,6 @@
 """bioRxiv and medRxiv preprints: keyword search through Europe PMC, PDFs from the preprint server."""
 import os
+import re
 from datetime import datetime
 from typing import List
 
@@ -35,7 +36,9 @@ class RxivSearcher:
     def search(self, query: str, max_results: int = 10) -> List[Paper]:
         """Search the server's preprints by keyword, ranked by relevance."""
         depth = 0
-        for char in query:
+        for char in re.sub(r'\\.|"[^"]*"', "", query):  # Lucene ignores escaped and quoted parentheses
+            if char == '"':
+                raise ValueError(f"Unterminated quote in query: {query}")
             depth += {"(": 1, ")": -1}.get(char, 0)
             if depth < 0:
                 break

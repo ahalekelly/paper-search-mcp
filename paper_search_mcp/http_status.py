@@ -58,30 +58,30 @@ def non_pdf_error(response: requests.Response) -> str:
 
 
 RETRY_WAITS = (5, 15, 45)
+RETRY_STATUSES = {429, 500, 502, 503, 504}
 RETRYABLE_ERRORS = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)
 
 
 def get_with_retry(session: requests.Session, url: str, **kwargs) -> requests.Response:
     """GET url, retrying rate limits (429), server errors (5xx), timeouts and dropped connections.
 
-    Waits 5s, 15s, then 45s, or a 429's Retry-After, for at most sum(RETRY_WAITS) seconds in total. Returns
-    the last response, or raises the last network error. medRxiv's Cloudflare rate limit answers 429 with
-    Retry-After: 0 and clears within about 10 seconds.
+    Waits 5s, 15s, then 45s, longer if a response's Retry-After asks, and stops waiting once the total would
+    pass sum(RETRY_WAITS); the final attempt's response is returned and its network error raised.
+    medRxiv's Cloudflare rate limit answers 429 with Retry-After: 0 and clears in seconds to a few minutes.
     """
     waited = 0
-    for backoff in (*RETRY_WAITS, None):
+    for backoff in RETRY_WAITS:
         try:
             response = session.get(url, **kwargs)
         except RETRYABLE_ERRORS:
-            if backoff is None:
-                raise
             wait = backoff
         else:
-            if backoff is None or (response.status_code != 429 and response.status_code < 500):
+            if response.status_code not in RETRY_STATUSES:
                 return response
             retry_after = response.headers.get("Retry-After", "")
-            wait = int(retry_after) if retry_after.isdigit() and int(retry_after) > 0 else backoff
-            if waited + wait > sum(RETRY_WAITS):
-                return response
+            wait = max(backoff, int(retry_after) if retry_after.isdigit() else 0)
+        if waited + wait > sum(RETRY_WAITS):
+            break
         time.sleep(wait)
         waited += wait
+    return session.get(url, **kwargs)

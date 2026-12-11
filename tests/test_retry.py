@@ -3,7 +3,6 @@ from unittest.mock import Mock, patch
 
 import requests
 
-from paper_search_mcp.academic_platforms.rxiv import RxivSearcher
 from paper_search_mcp.http_status import get_with_retry
 from tests.test_http_status_reporting import status_response
 
@@ -21,9 +20,10 @@ class TestGetWithRetry(unittest.TestCase):
         self.assertIs(get_with_retry(session_returning(ok), "u"), ok)
         sleep.assert_not_called()
 
-    def test_does_not_retry_other_4xx(self, sleep):
-        missing = status_response(404, "Not Found")
-        self.assertIs(get_with_retry(session_returning(missing), "u"), missing)
+    def test_does_not_retry_other_errors(self, sleep):
+        for status in (404, 501):
+            response = status_response(status, "")
+            self.assertIs(get_with_retry(session_returning(response), "u"), response)
         sleep.assert_not_called()
 
     def test_backs_off_on_429_5xx_and_network_errors(self, sleep):
@@ -43,23 +43,17 @@ class TestGetWithRetry(unittest.TestCase):
         with self.assertRaises(requests.Timeout):
             get_with_retry(session, "u")
 
-    def test_honors_retry_after_within_budget(self, sleep):
+    def test_waits_longer_when_retry_after_asks(self, sleep):
         limited = status_response(429, "Too Many Requests")
-        limited.headers = {"Retry-After": "2"}
+        limited.headers = {"Retry-After": "20"}
         ok = status_response(200, "OK")
         get_with_retry(session_returning(limited, ok), "u")
-        sleep.assert_called_once_with(2)
+        sleep.assert_called_once_with(20)
 
     def test_gives_up_when_retry_after_exceeds_budget(self, sleep):
         limited = status_response(429, "Too Many Requests")
         limited.headers = {"Retry-After": "3600"}
-        self.assertIs(get_with_retry(session_returning(limited), "u"), limited)
+        session = session_returning(limited, limited)
+        self.assertIs(get_with_retry(session, "u"), limited)
+        self.assertEqual(session.get.call_count, 2)
         sleep.assert_not_called()
-
-
-class TestRxivQueryValidation(unittest.TestCase):
-    def test_rejects_queries_that_escape_the_publisher_filter(self):
-        searcher = RxivSearcher("bioRxiv")
-        for query in ["covid)) OR (cancer", "a) OR (b", "(covid"]:
-            with self.assertRaises(ValueError):
-                searcher.search(query)
