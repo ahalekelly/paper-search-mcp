@@ -5,7 +5,6 @@ import unittest
 from datetime import datetime
 from unittest.mock import Mock, patch
 
-import requests
 
 from paper_search_mcp import server
 from paper_search_mcp.academic_platforms.sci_hub import SciHubFetcher
@@ -26,12 +25,6 @@ def status_response(status_code: int, reason: str) -> Mock:
     response.headers = {}
     response.content = b""
     response.text = ""
-    return response
-
-
-def http_error_response(status_code: int, reason: str) -> Mock:
-    response = status_response(status_code, reason)
-    response.raise_for_status.side_effect = requests.HTTPError(response=response)
     return response
 
 
@@ -86,22 +79,13 @@ class TestHttpStatusReporting(unittest.TestCase):
         self.assertIn("rate limited (HTTP 429 Too Many Requests)", str(cm.exception))
         self.assertIn(SEMANTIC_SCHOLAR_429_NOTE, str(cm.exception))
 
-    def test_search_biorxiv_reports_final_http_status_after_retries(self):
-        response = http_error_response(502, "Bad Gateway")
+    def test_search_biorxiv_reports_http_status(self):
+        response = status_response(502, "Bad Gateway")
 
-        with patch.object(server.biorxiv_searcher.session, "get", return_value=response) as mock_get:
-            result = asyncio.run(server.search_biorxiv("cell biology", max_results=1))
+        with patch.object(server.biorxiv_searcher.session, "get", return_value=response):
+            result = asyncio.run(server.search_biorxiv("CRISPR", max_results=1))
 
-        self.assertEqual(mock_get.call_count, server.biorxiv_searcher.max_retries)
         self.assertIn("remote service error (HTTP 502 Bad Gateway)", result[0]["error"])
-
-    def test_search_dblp_returns_empty_list_for_204(self):
-        response = status_response(204, "No Content")
-
-        with patch.object(server.dblp_searcher.session, "get", return_value=response):
-            result = asyncio.run(server.search_dblp("attention", max_results=1))
-
-        self.assertEqual(result, [])
 
     def test_read_openalex_paper_returns_http_status_in_error(self):
         paper = Paper(

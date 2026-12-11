@@ -5,19 +5,14 @@ import pytest
 
 NETWORK_CLASS_PREFIXES = (
     "tests/test_arxiv_network.py::TestArxivSearcherNetwork::",
-    "tests/test_biorxiv.py::TestBioRxivSearcher::",
     "tests/test_crossref.py::TestCrossRefSearcher::",
-    "tests/test_dblp.py::TestDBLPSearcher::",
     "tests/test_hal.py::TestHALSearcher::",
     "tests/test_iacr.py::TestIACRSearcher::",
-    "tests/test_medrxiv.py::TestMedRxivSearcher::",
     "tests/test_openalex.py::TestOpenAlexSearcher::",
     "tests/test_pmc.py::TestPMCSearcher::",
-    "tests/test_ssrn.py::TestSSRNSearcher::",
 )
 
 NETWORK_TESTS = {
-    "tests/test_google_scholar.py::TestGoogleScholarSearcher::test_search",
     "tests/test_semantic.py::TestSemanticSearcher::test_search_basic",
     "tests/test_semantic.py::TestSemanticSearcher::test_search_empty_query",
     "tests/test_semantic.py::TestSemanticSearcher::test_search_max_results",

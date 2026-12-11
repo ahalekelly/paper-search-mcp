@@ -27,23 +27,20 @@ This is a **Model Context Protocol (MCP) server** that provides LLMs with the ab
    - `merge_duplicate_papers()` - Merge metadata from duplicates
    - `find_duplicates()` - Find and report duplicate groups
 
-## Supported Platforms (16 implemented)
+## Supported Platforms
 
 | Platform | Search | Download | Notes |
 |----------|--------|----------|-------|
 | arXiv | Yes | Yes | Preprints, PDFs always available |
 | PubMed | Yes | No | Abstracts only |
-| bioRxiv | Yes | Yes | Biology preprints |
-| medRxiv | Yes | Yes | Medicine preprints |
+| bioRxiv | Yes | Yes | Biology preprints, searched through Europe PMC |
+| medRxiv | Yes | Yes | Medicine preprints, searched through Europe PMC |
 | Semantic Scholar | Yes | Yes | Citations, references, related papers |
 | OpenAlex | Yes | Yes | Largest open index, rich metadata |
 | CrossRef | Yes | No | DOI-based metadata |
 | IACR ePrint | Yes | Yes | Cryptography papers |
 | PMC | Yes | Yes | Full-text biomedical |
 | HAL | Yes | Yes | French open archive, theses |
-| SSRN | Yes | Yes | Social sciences preprints |
-| DBLP | Yes | No | CS bibliography, no abstracts |
-| Google Scholar | Yes | No | Web scraping, rate-limited |
 
 ## Key Design Patterns
 
@@ -154,7 +151,7 @@ uv run --directory . paper-search-mcp
 
 ### Import Errors
 - Ensure all platform imports are added to `server.py`
-- Check class name matches filename (e.g., `SSRNSearcher` from `ssrn.py`)
+- Check class name matches filename (e.g., `ArxivSearcher` from `arxiv.py`)
 
 ### Tests Failing
 - Some platforms have unreliable APIs or rate limits

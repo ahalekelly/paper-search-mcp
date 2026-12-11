@@ -12,9 +12,7 @@ from fastmcp.server import _convert_to_content
 from mcp.server.fastmcp import FastMCP, Context
 from .academic_platforms.arxiv import ArxivSearcher
 from .academic_platforms.pubmed import PubMedSearcher
-from .academic_platforms.biorxiv import BioRxivSearcher
-from .academic_platforms.medrxiv import MedRxivSearcher
-from .academic_platforms.google_scholar import GoogleScholarSearcher
+from .academic_platforms.rxiv import RxivSearcher
 from .academic_platforms.iacr import IACRSearcher
 from .academic_platforms.semantic import SemanticSearcher, SemanticRateLimitError
 from .academic_platforms.crossref import CrossRefSearcher
@@ -22,8 +20,6 @@ from .academic_platforms.openalex import OpenAlexSearcher
 from .academic_platforms.pmc import PMCSearcher
 from .academic_platforms.sci_hub import SciHubFetcher
 from .academic_platforms.hal import HALSearcher
-from .academic_platforms.ssrn import SSRNSearcher
-from .academic_platforms.dblp import DBLPSearcher
 from .deduplication import deduplicate_paper_dicts, merge_duplicate_papers, dict_to_paper, find_duplicates
 from . import cross_source
 
@@ -45,9 +41,8 @@ mcp = PaperSearchMCP("paper_search_server")
 # Instances of searchers
 arxiv_searcher = ArxivSearcher()
 pubmed_searcher = PubMedSearcher()
-biorxiv_searcher = BioRxivSearcher()
-medrxiv_searcher = MedRxivSearcher()
-google_scholar_searcher = GoogleScholarSearcher()
+biorxiv_searcher = RxivSearcher("bioRxiv")
+medrxiv_searcher = RxivSearcher("medRxiv")
 iacr_searcher = IACRSearcher()
 semantic_searcher = SemanticSearcher()
 crossref_searcher = CrossRefSearcher()
@@ -55,8 +50,6 @@ openalex_searcher = OpenAlexSearcher()
 pmc_searcher = PMCSearcher()
 scihub_fetcher = SciHubFetcher()
 hal_searcher = HALSearcher()
-ssrn_searcher = SSRNSearcher()
-dblp_searcher = DBLPSearcher()
 
 
 def _apply_filename(result: str, filename: Optional[str]) -> str:
@@ -170,12 +163,10 @@ async def search_pubmed(query: str, max_results: int = 10) -> List[Dict]:
 
 @mcp.tool()
 async def search_biorxiv(query: str, max_results: int = 10) -> List[Dict]:
-    """List bioRxiv papers from the last 30 days in one subject category, oldest first.
-
-    bioRxiv has no keyword search; an unknown category returns an error.
+    """Search bioRxiv preprints by keyword, ranked by relevance (via Europe PMC).
 
     Args:
-        query: Subject category name (e.g., 'cell biology').
+        query: Europe PMC query (e.g., 'CRISPR off-target', 'TITLE:"single-cell" AND ABSTRACT:atlas').
         max_results: Maximum number of papers to return (default: 10).
     Returns:
         List of paper metadata in dictionary format.
@@ -190,12 +181,10 @@ async def search_biorxiv(query: str, max_results: int = 10) -> List[Dict]:
 
 @mcp.tool()
 async def search_medrxiv(query: str, max_results: int = 10) -> List[Dict]:
-    """List medRxiv papers from the last 30 days in one subject category, oldest first.
-
-    medRxiv has no keyword search; an unknown category returns an error.
+    """Search medRxiv preprints by keyword, ranked by relevance (via Europe PMC).
 
     Args:
-        query: Subject category name (e.g., 'cardiovascular medicine').
+        query: Europe PMC query (e.g., 'long covid cognition', 'TITLE:"single-cell" AND ABSTRACT:atlas').
         max_results: Maximum number of papers to return (default: 10).
     Returns:
         List of paper metadata in dictionary format.
@@ -206,24 +195,6 @@ async def search_medrxiv(query: str, max_results: int = 10) -> List[Dict]:
     except Exception as e:
         logger.error(f"search_medrxiv failed: {e}")
         return [{"error": f"medRxiv search failed: {type(e).__name__}: {e}"}]
-
-
-@mcp.tool()
-async def search_google_scholar(query: str, max_results: int = 10) -> List[Dict]:
-    """Search academic papers from Google Scholar.
-
-    Args:
-        query: Search query string (e.g., 'machine learning').
-        max_results: Maximum number of papers to return (default: 10).
-    Returns:
-        List of paper metadata in dictionary format.
-    """
-    try:
-        papers = sync_search(google_scholar_searcher, query, max_results)
-        return papers if papers else []
-    except Exception as e:
-        logger.error(f"search_google_scholar failed: {e}")
-        return [{"error": f"Google Scholar search failed: {type(e).__name__}: {e}"}]
 
 
 @mcp.tool()
@@ -1473,302 +1444,6 @@ async def read_hal_paper(doc_id: str, save_path: str = "./downloads") -> str:
     except Exception as e:
         logger.error(f"read_hal_paper failed: {e}")
         return f"Failed to read HAL document {doc_id}: {type(e).__name__}: {e}"
-
-
-# ============================================================================
-# SSRN Tools
-# ============================================================================
-
-@mcp.tool()
-async def search_ssrn(
-    query: str,
-    max_results: int = 10,
-    year: Optional[str] = None,
-    topic: Optional[str] = None
-) -> List[Dict]:
-    """Search academic papers from SSRN (Social Sciences Research Network).
-
-    SSRN specializes in preprints and early-stage research in economics, finance,
-    law, business, and social sciences.
-
-    Args:
-        query: Search query string (e.g., 'financial regulation', 'corporate governance')
-        max_results: Maximum number of papers to return (default: 10)
-        year: Optional year filter (e.g., '2020', '2018-2022')
-        topic: Topic filter (e.g., 'Economics', 'Finance', 'Law', 'Business')
-
-    Returns:
-        List of paper metadata in dictionary format.
-
-    Examples:
-        # Basic search
-        await search_ssrn("blockchain", 20)
-
-        # Search by topic
-        await search_ssrn("market efficiency", 15, topic="Finance")
-
-        # Search with year filter
-        await search_ssrn("climate finance", 10, year="2020-2023")
-    """
-    try:
-        search_kwargs = {"year": year} if year else {}
-        if topic:
-            search_kwargs["topic"] = topic
-
-        papers = ssrn_searcher.search(query, max_results, **search_kwargs)
-        return [paper.to_dict() for paper in papers] if papers else []
-    except Exception as e:
-        logger.error(f"search_ssrn failed: {e}")
-        return [{"error": f"SSRN search failed: {type(e).__name__}: {e}"}]
-
-
-@mcp.tool()
-async def search_ssrn_by_author(
-    author_name: str,
-    max_results: int = 10,
-    year: Optional[str] = None
-) -> List[Dict]:
-    """Search for papers by author name in SSRN.
-
-    Args:
-        author_name: Name of the author (e.g., 'Luigi Zingales')
-        max_results: Maximum number of papers to return (default: 10)
-        year: Optional year filter (e.g., '2020', '2018-2022')
-
-    Returns:
-        List of papers by the author.
-
-    Example:
-        await search_ssrn_by_author("Andrei Shleifer", 15)
-    """
-    try:
-        papers = ssrn_searcher.search_by_author(author_name, max_results, year)
-        return [paper.to_dict() for paper in papers] if papers else []
-    except Exception as e:
-        logger.error(f"search_ssrn_by_author failed: {e}")
-        return [{"error": f"SSRN author search failed for '{author_name}': {type(e).__name__}: {e}"}]
-
-
-@mcp.tool()
-async def get_ssrn_paper(paper_id: str) -> Dict:
-    """Get a specific paper from SSRN by its ID.
-
-    Args:
-        paper_id: SSRN paper ID (e.g., '1234567')
-
-    Returns:
-        Paper metadata in dictionary format, or empty dict if not found.
-
-    Example:
-        await get_ssrn_paper("1234567")
-    """
-    try:
-        paper = ssrn_searcher.get_paper_by_id(paper_id)
-        return paper.to_dict() if paper else {}
-    except Exception as e:
-        logger.error(f"get_ssrn_paper failed: {e}")
-        return {"error": f"SSRN paper lookup failed for {paper_id}: {type(e).__name__}: {e}"}
-
-
-@mcp.tool()
-async def download_ssrn(
-    paper_id: str,
-    save_path: str = "./downloads",
-    filename: Optional[str] = None,
-    ctx: Context = None,
-) -> str:
-    """Download PDF of an SSRN paper.
-
-    Args:
-        paper_id: SSRN paper ID (e.g., '1234567')
-        save_path: Directory to save the PDF (default: './downloads')
-        filename: Optional custom filename for the saved PDF (e.g., 'my_paper.pdf').
-
-    Returns:
-        Path to downloaded PDF or error message.
-
-    Note:
-        SSRN may require login for some downloads. This attempts to download
-        from publicly available sources.
-
-    Example:
-        await download_ssrn("1234567")
-    """
-    try:
-        save_path = await _resolve_save_path(save_path, ctx)
-        result = ssrn_searcher.download_pdf(paper_id, save_path)
-        return _apply_filename(result, filename)
-    except Exception as e:
-        logger.error(f"download_ssrn failed: {e}")
-        return f"Download failed for SSRN paper {paper_id}: {type(e).__name__}: {e}"
-
-
-@mcp.tool()
-async def read_ssrn_paper(paper_id: str, save_path: str = "./downloads") -> str:
-    """Read and extract text content from an SSRN paper.
-
-    Args:
-        paper_id: SSRN paper ID (e.g., '1234567')
-        save_path: Directory where the PDF is/will be saved (default: './downloads')
-
-    Returns:
-        The extracted text content (abstract) of the paper.
-
-    Example:
-        content = await read_ssrn_paper("1234567")
-    """
-    try:
-        return ssrn_searcher.read_paper(paper_id, save_path)
-    except Exception as e:
-        logger.error(f"read_ssrn_paper failed: {e}")
-        return f"Failed to read SSRN paper {paper_id}: {type(e).__name__}: {e}"
-
-
-# ============================================================================
-# DBLP Tools
-# ============================================================================
-
-@mcp.tool()
-async def search_dblp(
-    query: str,
-    max_results: int = 10,
-    year: Optional[str] = None,
-    venue_type: Optional[str] = None,
-    venue: Optional[str] = None
-) -> List[Dict]:
-    """Search computer science publications from DBLP.
-
-    DBLP indexes major CS conferences, journals, books, and theses.
-    It's the primary bibliography for computer science research.
-
-    Args:
-        query: Search query string (e.g., 'transformer attention', 'federated learning')
-        max_results: Maximum number of papers to return (default: 10, max: 1000)
-        year: Optional year filter (e.g., '2020', '2018-2022')
-        venue_type: Filter by type ('conference', 'journal', 'book', 'thesis')
-        venue: Filter by venue name (e.g., 'CVPR', 'ICML', 'NeurIPS')
-
-    Returns:
-        List of paper metadata in dictionary format.
-
-    Examples:
-        # Basic search
-        await search_dblp("neural architecture search", 20)
-
-        # Search conference papers only
-        await search_dblp("reinforcement learning", 15, venue_type="conference")
-
-        # Search specific venue
-        await search_dblp("attention", 10, venue="NeurIPS")
-    """
-    try:
-        search_kwargs = {"year": year} if year else {}
-        if venue_type:
-            search_kwargs["venue_type"] = venue_type
-        if venue:
-            search_kwargs["venue"] = venue
-
-        papers = dblp_searcher.search(query, max_results, **search_kwargs)
-        return [paper.to_dict() for paper in papers] if papers else []
-    except Exception as e:
-        logger.error(f"search_dblp failed: {e}")
-        return [{"error": f"DBLP search failed: {type(e).__name__}: {e}"}]
-
-
-@mcp.tool()
-async def search_dblp_by_author(
-    author_name: str,
-    max_results: int = 10,
-    year: Optional[str] = None
-) -> List[Dict]:
-    """Search for publications by author name in DBLP.
-
-    Args:
-        author_name: Name of the author (e.g., 'Geoffrey Hinton')
-        max_results: Maximum number of papers to return (default: 10)
-        year: Optional year filter (e.g., '2020', '2018-2022')
-
-    Returns:
-        List of papers by the author.
-
-    Example:
-        await search_dblp_by_author("Yann LeCun", 15)
-    """
-    try:
-        papers = dblp_searcher.search_by_author(author_name, max_results, year)
-        return [paper.to_dict() for paper in papers] if papers else []
-    except Exception as e:
-        logger.error(f"search_dblp_by_author failed: {e}")
-        return [{"error": f"DBLP author search failed for '{author_name}': {type(e).__name__}: {e}"}]
-
-
-@mcp.tool()
-async def search_dblp_venue(venue_name: str, max_results: int = 50) -> List[Dict]:
-    """Search publications from a specific DBLP venue.
-
-    Args:
-        venue_name: Venue name (e.g., 'CVPR', 'ICML', 'NeurIPS', 'AAAI')
-        max_results: Maximum number of papers to return (default: 50)
-
-    Returns:
-        List of papers from the venue.
-
-    Example:
-        await search_dblp_venue("NeurIPS", 100)
-    """
-    try:
-        papers = dblp_searcher.search_venue(venue_name, max_results)
-        return [paper.to_dict() for paper in papers] if papers else []
-    except Exception as e:
-        logger.error(f"search_dblp_venue failed: {e}")
-        return [{"error": f"DBLP venue search failed for '{venue_name}': {type(e).__name__}: {e}"}]
-
-
-@mcp.tool()
-async def get_dblp_paper(key: str) -> Dict:
-    """Get a specific paper from DBLP by its key.
-
-    Args:
-        key: DBLP key (e.g., 'conf/icml/GuptaM20', 'conf/nips/VaswaniSPU17')
-
-    Returns:
-        Paper metadata in dictionary format, or empty dict if not found.
-
-    Example:
-        await get_dblp_paper("conf/nips/VaswaniSPU17")
-    """
-    try:
-        paper = dblp_searcher.get_paper_by_key(key)
-        return paper.to_dict() if paper else {}
-    except Exception as e:
-        logger.error(f"get_dblp_paper failed: {e}")
-        return {"error": f"DBLP paper lookup failed for {key}: {type(e).__name__}: {e}"}
-
-
-@mcp.tool()
-async def get_dblp_top_conferences() -> List[Dict]:
-    """Get list of major computer science conferences in DBLP.
-
-    Returns:
-        List of conference info with keys and names.
-
-    Example:
-        conferences = await get_dblp_top_conferences()
-    """
-    return dblp_searcher.get_top_conferences()
-
-
-@mcp.tool()
-async def get_dblp_top_journals() -> List[Dict]:
-    """Get list of major computer science journals in DBLP.
-
-    Returns:
-        List of journal info with keys and names.
-
-    Example:
-        journals = await get_dblp_top_journals()
-    """
-    return dblp_searcher.get_top_journals()
 
 
 @mcp.tool()
