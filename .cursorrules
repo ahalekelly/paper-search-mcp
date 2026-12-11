@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a Python-based MCP (Model Context Protocol) server for searching and downloading academic papers from multiple sources. The project uses FastMCP for tool exposure and integrates with 16 academic platforms.
+This is a Python-based MCP (Model Context Protocol) server for searching and downloading academic papers from multiple sources. The project uses FastMCP for tool exposure and integrates with many academic platforms.
 
 ## Technology Stack
 

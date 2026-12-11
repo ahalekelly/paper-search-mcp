@@ -2,14 +2,14 @@
 
 ## Project Summary
 
-This is a **Model Context Protocol (MCP) server** that provides LLMs with the ability to search and download academic papers from 16+ academic sources. It's designed to work with Claude Desktop and other MCP-compatible clients.
+This is a **Model Context Protocol (MCP) server** that provides LLMs with the ability to search and download academic papers from many academic sources. It's designed to work with Claude Desktop and other MCP-compatible clients.
 
 ## Architecture
 
 ### Core Components
 
 1. **server.py** - MCP server using FastMCP framework
-   - Exposes ~70+ async tools for paper search, download, and reading
+   - Exposes async tools for paper search, download, and reading
    - Each platform has: `search_<platform>`, `download_<platform>`, `read_<platform>_paper`
    - Some platforms have additional tools (citations, author search, venue search)
 

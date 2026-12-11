@@ -4,6 +4,7 @@ from datetime import datetime
 from typing import List
 
 import requests
+from bs4 import BeautifulSoup
 from PyPDF2 import PdfReader
 
 from ..http_status import raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
@@ -11,6 +12,11 @@ from ..paper import Paper
 
 EUROPE_PMC_SEARCH_URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
 PREPRINT_DOI_PREFIXES = ("10.1101/", "10.64898/")
+
+
+def _strip_html(text: str) -> str:
+    """Europe PMC titles and abstracts carry inline HTML such as <i> and <h4>."""
+    return BeautifulSoup(text, "html.parser").get_text().strip()
 
 
 class RxivSearcher:
@@ -37,16 +43,19 @@ class RxivSearcher:
         }
         response = self.session.get(EUROPE_PMC_SEARCH_URL, params=params, timeout=self.timeout)
         raise_for_status(response, f"{self.server} search failed")
-        return [self._parse(item) for item in response.json()["resultList"]["result"]]
+        data = response.json()
+        if "errMsg" in data:
+            raise RuntimeError(f"Europe PMC error: {data['errMsg']}")
+        return [self._parse(item) for item in data["resultList"]["result"]]
 
     def _parse(self, item: dict) -> Paper:
         doi = item["doi"]
         date = datetime.strptime(item["firstPublicationDate"], "%Y-%m-%d")
         return Paper(
             paper_id=doi,
-            title=item["title"],
+            title=_strip_html(item["title"]),
             authors=[a["fullName"] for a in item.get("authorList", {}).get("author", []) if "fullName" in a],
-            abstract=item.get("abstractText", ""),
+            abstract=_strip_html(item.get("abstractText", "")),
             url=f"{self.host}/content/{doi}",
             pdf_url=f"{self.host}/content/{doi}v1.full.pdf",
             published_date=date,
