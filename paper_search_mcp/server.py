@@ -1,5 +1,7 @@
 # paper_search_mcp/server.py
 import asyncio
+import threading
+import time
 from typing import List, Dict, Optional
 import os
 import logging
@@ -21,6 +23,10 @@ from .academic_platforms.openalex import OpenAlexSearcher
 from .academic_platforms.pmc import PMCSearcher
 from .academic_platforms.sci_hub import SciHubFetcher
 from .academic_platforms.hal import HALSearcher
+from .academic_platforms.openreview import OpenReviewSearcher
+from .academic_platforms.zenodo import ZenodoSearcher
+from .academic_platforms.openaire import OpenAIRESearcher
+from .academic_platforms.doaj import DOAJSearcher
 from .deduplication import deduplicate_paper_dicts, merge_duplicate_papers, dict_to_paper, find_duplicates
 from . import cross_source
 
@@ -51,6 +57,10 @@ openalex_searcher = OpenAlexSearcher()
 pmc_searcher = PMCSearcher()
 scihub_fetcher = SciHubFetcher()
 hal_searcher = HALSearcher()
+openreview_searcher = OpenReviewSearcher()
+zenodo_searcher = ZenodoSearcher()
+openaire_searcher = OpenAIRESearcher()
+doaj_searcher = DOAJSearcher()
 
 
 def _apply_filename(result: str, filename: Optional[str]) -> str:
@@ -137,7 +147,7 @@ async def search_arxiv(query: str, max_results: int = 10) -> List[Dict]:
         List of paper metadata in dictionary format.
     """
     try:
-        papers = sync_search(arxiv_searcher, query, max_results)
+        papers = await asyncio.to_thread(sync_search, arxiv_searcher, query, max_results)
         return papers if papers else []
     except Exception as e:
         logger.error(f"search_arxiv failed: {e}")
@@ -990,6 +1000,121 @@ async def read_openalex_paper(paper_id: str, save_path: str = "./downloads") -> 
 
 
 # ============================================================================
+# More Search Sources
+# ============================================================================
+
+@mcp.tool()
+async def search_ssrn(query: str, max_results: int = 10) -> List[Dict]:
+    """Search SSRN social science and law papers (via OpenAlex, which indexes SSRN).
+
+    Results are OpenAlex records for works with a copy on SSRN; SSRN itself blocks automated downloads.
+
+    Args:
+        query: Search query (e.g., 'carbon tax incidence').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(openalex_searcher, query, max_results, filter="locations.source.id:S4210172589")
+    except Exception as e:
+        logger.error(f"search_ssrn failed: {e}")
+        return [{"error": f"SSRN search failed: {type(e).__name__}: {e}"}]
+
+
+@mcp.tool()
+async def search_openreview(query: str, max_results: int = 10) -> List[Dict]:
+    """Search OpenReview: ML conference and workshop papers (ICLR, NeurIPS, ...) and their review forums.
+
+    OpenReview blocks automated PDF downloads; pdf_url and url are for a browser.
+
+    Args:
+        query: Search query (e.g., 'mixture of experts routing').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(openreview_searcher, query, max_results)
+    except Exception as e:
+        logger.error(f"search_openreview failed: {e}")
+        return [{"error": f"OpenReview search failed: {type(e).__name__}: {e}"}]
+
+
+@mcp.tool()
+async def search_zenodo(query: str, max_results: int = 10) -> List[Dict]:
+    """Search Zenodo, an open repository of papers, reports, theses and preprints.
+
+    Bare words are OR'd; quote phrases or join terms with AND to narrow.
+
+    Args:
+        query: Search query (e.g., '"free-threaded" AND CPython').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(zenodo_searcher, query, max_results)
+    except Exception as e:
+        logger.error(f"search_zenodo failed: {e}")
+        return [{"error": f"Zenodo search failed: {type(e).__name__}: {e}"}]
+
+
+@mcp.tool()
+async def search_openaire(query: str, max_results: int = 10) -> List[Dict]:
+    """Search OpenAIRE, a European aggregator of publications from repositories, journals and funders.
+
+    Args:
+        query: Search query (e.g., 'free-threaded CPython').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(openaire_searcher, query, max_results)
+    except Exception as e:
+        logger.error(f"search_openaire failed: {e}")
+        return [{"error": f"OpenAIRE search failed: {type(e).__name__}: {e}"}]
+
+
+@mcp.tool()
+async def search_doaj(query: str, max_results: int = 10) -> List[Dict]:
+    """Search DOAJ, the Directory of Open Access Journals; every result is free to read.
+
+    Args:
+        query: Search query (e.g., 'CRISPR off-target').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(doaj_searcher, query, max_results)
+    except Exception as e:
+        logger.error(f"search_doaj failed: {e}")
+        return [{"error": f"DOAJ search failed: {type(e).__name__}: {e}"}]
+
+
+@mcp.tool()
+async def search_chemrxiv(query: str, max_results: int = 10) -> List[Dict]:
+    """Search ChemRxiv chemistry preprints (via Crossref).
+
+    Args:
+        query: Search query (e.g., 'metal organic framework catalysis').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(crossref_searcher, query, max_results, filter="prefix:10.26434")
+    except Exception as e:
+        logger.error(f"search_chemrxiv failed: {e}")
+        return [{"error": f"ChemRxiv search failed: {type(e).__name__}: {e}"}]
+
+
+@mcp.tool()
+async def search_acm(query: str, max_results: int = 10) -> List[Dict]:
+    """Search the ACM Digital Library: computing papers with ACM DOIs (via Crossref, metadata only).
+
+    Args:
+        query: Search query (e.g., 'program synthesis').
+        max_results: Maximum number of papers to return (default: 10).
+    """
+    try:
+        return sync_search(crossref_searcher, query, max_results, filter="prefix:10.1145")
+    except Exception as e:
+        logger.error(f"search_acm failed: {e}")
+        return [{"error": f"ACM search failed: {type(e).__name__}: {e}"}]
+
+
+# ============================================================================
 # Sci-Hub Tools
 # ============================================================================
 
@@ -1570,8 +1695,17 @@ async def pmid_cross_read(
         return {"error": f"pmid_cross_read failed for {pmid}: {type(e).__name__}: {e}", "attempts": []}
 
 
+def _exit_when_orphaned() -> None:
+    """Exit once the MCP client that spawned this stdio server dies; otherwise orphaned servers pile up."""
+    parent = os.getppid()
+    while os.getppid() == parent:
+        time.sleep(5)
+    os._exit(0)
+
+
 def main():
     """Entry point for uvx and CLI execution."""
+    threading.Thread(target=_exit_when_orphaned, daemon=True).start()
     mcp.run(transport="stdio")
 
 

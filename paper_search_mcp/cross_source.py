@@ -7,17 +7,20 @@ and what the others returned.
 import os
 import logging
 import xml.etree.ElementTree as ET
+from urllib.parse import quote
 from typing import Callable, Dict, List, Tuple
 
 import requests
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from .deduplication import normalize_doi
+from .http_status import CONTACT_EMAIL, is_pdf_response, raise_for_status
 from .academic_platforms.rxiv import PREPRINT_DOI_PREFIXES
 
 logger = logging.getLogger(__name__)
 
 NCBI_ELINK = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/elink.fcgi"
+UNPAYWALL_URL = "https://api.unpaywall.org/v2/"
 
 Source = Tuple[str, Callable[[], str]]
 
@@ -69,6 +72,29 @@ def _openalex_download_by_doi(openalex, doi: str, save_path: str) -> str:
     return openalex.download_pdf(paper.paper_id, save_path)
 
 
+def _unpaywall_download(doi: str, save_path: str) -> str:
+    """Download the first legal open-access PDF that Unpaywall lists for a DOI and that serves a PDF."""
+    response = requests.get(UNPAYWALL_URL + quote(doi, safe="/"), params={"email": CONTACT_EMAIL}, timeout=30)
+    raise_for_status(response, f"Unpaywall lookup failed for {doi}")
+    pdf_urls = [loc["url_for_pdf"] for loc in response.json()["oa_locations"] if loc.get("url_for_pdf")]
+    failures = []
+    for url in pdf_urls:
+        try:
+            pdf = requests.get(url, timeout=30)
+        except requests.RequestException as e:
+            failures.append(f"{url}: {type(e).__name__}")
+            continue
+        if pdf.status_code != 200 or not is_pdf_response(pdf):
+            failures.append(f"{url}: HTTP {pdf.status_code} {pdf.headers.get('Content-Type', '')}")
+            continue
+        os.makedirs(save_path, exist_ok=True)
+        path = os.path.join(save_path, doi.replace("/", "_") + ".pdf")
+        with open(path, "wb") as f:
+            f.write(pdf.content)
+        return path
+    return f"Unpaywall: no open-access PDF for DOI {doi}. " + "; ".join(failures)
+
+
 def doi_download(
     doi: str,
     save_path: str,
@@ -82,7 +108,10 @@ def doi_download(
     doi = normalize_doi(doi)
     assert doi, "doi must not be empty"
 
-    sources: List[Source] = [("scihub", lambda: scihub.download_pdf(doi, save_path))]
+    sources: List[Source] = [
+        ("unpaywall", lambda: _unpaywall_download(doi, save_path)),
+        ("scihub", lambda: scihub.download_pdf(doi, save_path)),
+    ]
     if doi.startswith(PREPRINT_DOI_PREFIXES):
         sources.append(("biorxiv", lambda: biorxiv.download_pdf(doi, save_path)))
         sources.append(("medrxiv", lambda: medrxiv.download_pdf(doi, save_path)))

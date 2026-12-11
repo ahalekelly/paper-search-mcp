@@ -6,7 +6,7 @@ from typing import List
 
 import requests
 from bs4 import BeautifulSoup
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from ..http_status import get_with_retry, raise_for_status, is_pdf_response, non_pdf_error
 from ..paper import Paper

@@ -3,6 +3,9 @@ import time
 import requests
 
 
+CONTACT_EMAIL = "ahalekelly2@gmail.com"  # sent to APIs that ask clients for a contact address
+
+
 class HttpStatusError(RuntimeError):
     pass
 

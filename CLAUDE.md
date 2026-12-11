@@ -41,6 +41,10 @@ This is a **Model Context Protocol (MCP) server** that provides LLMs with the ab
 | IACR ePrint | Yes | Yes | Cryptography papers |
 | PMC | Yes | Yes | Full-text biomedical |
 | HAL | Yes | Yes | French open archive, theses |
+| SSRN | Yes | No | Via OpenAlex; SSRN blocks downloads |
+| OpenReview | Yes | No | ML conferences; blocks downloads |
+| Zenodo / OpenAIRE / DOAJ | Yes | No | Open repositories, aggregator, OA journals |
+| ChemRxiv / ACM | Yes | No | Crossref prefix filters |
 
 ## Key Design Patterns
 
@@ -86,8 +90,8 @@ async def search_<platform>(query: str, max_results: int = 10, **kwargs) -> List
 
 ### Error Handling
 
-- Search methods return empty list `[]` on error
-- Download/read methods return error message string
+- Search methods raise on HTTP and parse errors; the server tools turn exceptions into `{"error": ...}` results
+- Download/read methods return an error message string when no PDF is available
 - All tools are async but wrap sync searchers via `sync_search()` helper
 
 ## Development Workflow
@@ -146,6 +150,7 @@ uv run --directory . paper-search-mcp
 
 - `SEMANTIC_SCHOLAR_API_KEY` - Optional, higher rate limits
 - `CORE_API_KEY` - Optional, for CORE repository
+- `OPENALEX_API_KEY` - Optional; without it OpenAlex requests share a small free daily budget per IP
 
 ## Common Issues
 

@@ -9,8 +9,8 @@ from datetime import datetime
 import time
 import requests
 from ..paper import Paper
-from ..http_status import raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
-from PyPDF2 import PdfReader
+from ..http_status import CONTACT_EMAIL, raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
+from pypdf import PdfReader
 import os
 
 
@@ -22,20 +22,15 @@ class OpenAlexSearcher:
     """
 
     BASE_URL = "https://api.openalex.org"
-    EMAIL_PARAM = "mailto:paper-search-mcp@example.com"  # Polite identification
 
-    def __init__(self, email: Optional[str] = None):
-        """Initialize OpenAlex searcher.
-
-        Args:
-            email: Optional email for API identification (helps with rate limiting)
-        """
+    def __init__(self):
+        """Without OPENALEX_API_KEY, requests share a small free daily budget per IP address."""
         self.session = requests.Session()
-        self.session.headers.update({
-            'User-Agent': 'paper-search-mcp/1.0'
-        })
-        if email:
-            self.EMAIL_PARAM = f"mailto:{email}"
+        self.session.headers.update({'User-Agent': 'paper-search-mcp/1.0'})
+        self.session.params = {"mailto": CONTACT_EMAIL}
+        api_key = os.environ.get("OPENALEX_API_KEY")
+        if api_key:
+            self.session.params["api_key"] = api_key
 
     def search(
         self,
@@ -70,8 +65,7 @@ class OpenAlexSearcher:
         url = f"{self.BASE_URL}/works"
         params = {
             "search": query,
-            "per-page": per_page,
-            "mailto": self.EMAIL_PARAM
+            "per-page": per_page
         }
 
         # Add year filter if provided
@@ -132,7 +126,7 @@ class OpenAlexSearcher:
             openalex_id = openalex_id.split("/")[-1]
 
         url = f"{self.BASE_URL}/works/{openalex_id}"
-        params = {"mailto": self.EMAIL_PARAM}
+        params = {}
 
         try:
             response = self.session.get(url, params=params, timeout=30)
@@ -158,7 +152,7 @@ class OpenAlexSearcher:
         encoded_doi = quote(doi, safe='')
 
         url = f"{self.BASE_URL}/works/doi:{encoded_doi}"
-        params = {"mailto": self.EMAIL_PARAM}
+        params = {}
 
         try:
             response = self.session.get(url, params=params, timeout=30)
@@ -187,8 +181,7 @@ class OpenAlexSearcher:
         params = {
             "filter": f"cites:{openalex_id}",
             "per-page": max_results,
-            "sort": "publication_date:desc",
-            "mailto": self.EMAIL_PARAM
+            "sort": "publication_date:desc"
         }
 
         try:
@@ -227,7 +220,6 @@ class OpenAlexSearcher:
         params = {
             "filter": f"openalex_id:{'|'.join(ref_ids)}",
             "per-page": len(ref_ids),
-            "mailto": self.EMAIL_PARAM,
         }
 
         try:
@@ -266,8 +258,7 @@ class OpenAlexSearcher:
         author_url = f"{self.BASE_URL}/authors"
         author_params = {
             "search": author_name,
-            "per-page": 1,
-            "mailto": self.EMAIL_PARAM
+            "per-page": 1
         }
 
         try:
@@ -285,8 +276,7 @@ class OpenAlexSearcher:
             params = {
                 "filter": f"author.id:{author_id}",
                 "per-page": max_results,
-                "sort": "publication_date:desc",
-                "mailto": self.EMAIL_PARAM
+                "sort": "publication_date:desc"
             }
 
             # Add additional filters
@@ -331,8 +321,7 @@ class OpenAlexSearcher:
         url = f"{self.BASE_URL}/works"
         params = {
             "filter": f"related_to:{openalex_id}",
-            "per-page": max_results,
-            "mailto": self.EMAIL_PARAM
+            "per-page": max_results
         }
 
         try:
@@ -506,7 +495,8 @@ class OpenAlexSearcher:
 
         try:
             os.makedirs(save_path, exist_ok=True)
-            response = self.session.get(pdf_url, timeout=30)
+            # Not self.session: its params carry the contact email and API key, which publishers must not see.
+            response = requests.get(pdf_url, headers=self.session.headers, timeout=30)
             raise_for_status(response, f"OpenAlex PDF download failed for {paper_id}")
 
             if not is_pdf_response(response):

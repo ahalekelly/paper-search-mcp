@@ -103,7 +103,7 @@ class TestHttpStatusReporting(unittest.TestCase):
         response = status_response(403, "Forbidden")
 
         with patch.object(server.openalex_searcher, "get_paper_by_id", return_value=paper):
-            with patch.object(server.openalex_searcher.session, "get", return_value=response):
+            with patch("paper_search_mcp.academic_platforms.openalex.requests.get", return_value=response):
                 result = asyncio.run(server.read_openalex_paper("W123"))
 
         self.assertIn("access denied (HTTP 403 Forbidden)", result)
@@ -157,7 +157,7 @@ class TestHttpStatusReporting(unittest.TestCase):
         response.content = b"<!DOCTYPE html>"
 
         with patch.object(server.openalex_searcher, "get_paper_by_id", return_value=paper):
-            with patch.object(server.openalex_searcher.session, "get", return_value=response):
+            with patch("paper_search_mcp.academic_platforms.openalex.requests.get", return_value=response):
                 result = server.openalex_searcher.download_pdf("W123", "/tmp/claude")
 
         self.assertIn("non-PDF content", result)
