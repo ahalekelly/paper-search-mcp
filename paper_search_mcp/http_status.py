@@ -1,3 +1,5 @@
+import time
+
 import requests
 
 
@@ -24,7 +26,7 @@ def _message(context: str, response: requests.Response) -> str:
     if response.status_code == 429:
         if context.startswith("Semantic Scholar"):
             return f"{context}: rate limited ({status}). {SEMANTIC_SCHOLAR_429_NOTE}"
-        return f"{context}: rate limited ({status})"
+        return f"{context}: rate limited ({status}). Try again in a few minutes."
     if response.status_code >= 500:
         return f"{context}: remote service error ({status})"
 
@@ -53,3 +55,33 @@ def is_pdf_response(response: requests.Response) -> bool:
 def non_pdf_error(response: requests.Response) -> str:
     content_type = response.headers.get("Content-Type", "unknown")
     return f"Error: URL returned non-PDF content (Content-Type: {content_type}). Paper may be paywalled or gated."
+
+
+RETRY_WAITS = (5, 15, 45)
+RETRYABLE_ERRORS = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)
+
+
+def get_with_retry(session: requests.Session, url: str, **kwargs) -> requests.Response:
+    """GET url, retrying rate limits (429), server errors (5xx), timeouts and dropped connections.
+
+    Waits 5s, 15s, then 45s, or a 429's Retry-After, for at most sum(RETRY_WAITS) seconds in total. Returns
+    the last response, or raises the last network error. medRxiv's Cloudflare rate limit answers 429 with
+    Retry-After: 0 and clears within about 10 seconds.
+    """
+    waited = 0
+    for backoff in (*RETRY_WAITS, None):
+        try:
+            response = session.get(url, **kwargs)
+        except RETRYABLE_ERRORS:
+            if backoff is None:
+                raise
+            wait = backoff
+        else:
+            if backoff is None or (response.status_code != 429 and response.status_code < 500):
+                return response
+            retry_after = response.headers.get("Retry-After", "")
+            wait = int(retry_after) if retry_after.isdigit() and int(retry_after) > 0 else backoff
+            if waited + wait > sum(RETRY_WAITS):
+                return response
+        time.sleep(wait)
+        waited += wait
