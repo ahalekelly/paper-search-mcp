@@ -32,7 +32,25 @@ class StubSearcher:
 
 
 class DoiDownloadTests(unittest.TestCase):
-    def test_scihub_tried_first(self):
+    def setUp(self):
+        patcher = patch.object(cross_source, "_unpaywall_download", return_value="Unpaywall: no open-access PDF")
+        self.unpaywall = patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_unpaywall_tried_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.unpaywall.return_value = _write_pdf(tmp, "unpaywall.pdf")
+            scihub = StubSearcher("should not be called")
+
+            result = cross_source.doi_download(
+                "10.1038/nature12373", tmp,
+                StubSearcher("x"), StubSearcher("x"), StubSearcher("x"), MagicMock(), scihub,
+            )
+
+            self.assertEqual(result["source"], "unpaywall")
+            self.assertEqual(len(scihub.calls), 0)
+
+    def test_scihub_tried_after_unpaywall(self):
         with tempfile.TemporaryDirectory() as tmp:
             pdf = _write_pdf(tmp, "scihub.pdf")
             biorxiv = StubSearcher("should not be called")
@@ -68,7 +86,7 @@ class DoiDownloadTests(unittest.TestCase):
 
             self.assertEqual(result["source"], "biorxiv")
             sources_tried = [a["source"] for a in result["attempts"]]
-            self.assertEqual(sources_tried, ["scihub", "biorxiv"])
+            self.assertEqual(sources_tried, ["unpaywall", "scihub", "biorxiv"])
 
     def test_non_biorxiv_doi_skips_biorxiv_and_medrxiv(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -90,7 +108,7 @@ class DoiDownloadTests(unittest.TestCase):
 
             self.assertEqual(result["source"], "openalex")
             sources_tried = [a["source"] for a in result["attempts"]]
-            self.assertEqual(sources_tried, ["scihub", "openalex"])
+            self.assertEqual(sources_tried, ["unpaywall", "scihub", "openalex"])
             self.assertEqual(len(biorxiv.calls), 0)
             self.assertEqual(len(medrxiv.calls), 0)
             self.assertEqual(len(semantic.calls), 0)
@@ -112,8 +130,8 @@ class DoiDownloadTests(unittest.TestCase):
 
             self.assertEqual(result["source"], "semantic")
             sources_tried = [a["source"] for a in result["attempts"]]
-            self.assertEqual(sources_tried, ["scihub", "biorxiv", "medrxiv", "openalex", "semantic"])
-            self.assertIn("medrxiv broke", result["attempts"][2]["error"])
+            self.assertEqual(sources_tried, ["unpaywall", "scihub", "biorxiv", "medrxiv", "openalex", "semantic"])
+            self.assertIn("medrxiv broke", result["attempts"][3]["error"])
 
     def test_semantic_429_note_is_reported_in_attempts(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -259,6 +277,11 @@ class PmidDownloadTests(unittest.TestCase):
 
 
 class ReadTests(unittest.TestCase):
+    def setUp(self):
+        patcher = patch.object(cross_source, "_unpaywall_download", return_value="Unpaywall: no open-access PDF")
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_read_propagates_download_failure(self):
         with tempfile.TemporaryDirectory() as tmp:
             biorxiv = StubSearcher("Error: 404")

@@ -41,6 +41,10 @@ This is a **Model Context Protocol (MCP) server** that provides LLMs with the ab
 | IACR ePrint | Yes | Yes | Cryptography papers |
 | PMC | Yes | Yes | Full-text biomedical |
 | HAL | Yes | Yes | French open archive, theses |
+| SSRN | Yes | No | Via OpenAlex; SSRN blocks downloads |
+| OpenReview | Yes | No | ML conferences; blocks downloads |
+| Zenodo / OpenAIRE / DOAJ | Yes | No | Open repositories, aggregator, OA journals |
+| ChemRxiv / ACM | Yes | No | Crossref prefix filters |
 
 ## Key Design Patterns
 
@@ -146,6 +150,7 @@ uv run --directory . paper-search-mcp
 
 - `SEMANTIC_SCHOLAR_API_KEY` - Optional, higher rate limits
 - `CORE_API_KEY` - Optional, for CORE repository
+- `OPENALEX_API_KEY` - Optional; without it OpenAlex requests share a small free daily budget per IP
 
 ## Common Issues
 

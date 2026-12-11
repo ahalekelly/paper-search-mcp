@@ -44,6 +44,11 @@ A Model Context Protocol (MCP) server for searching and downloading academic pap
   - **IACR ePrint Archive** - Cryptography and security papers
   - **PubMed Central (PMC)** - Full-text biomedical papers
   - **HAL** - French open archive for multidisciplinary research
+  - **SSRN** - Social science and law papers (searched through OpenAlex)
+  - **OpenReview** - ML conference papers and their reviews
+  - **Zenodo**, **OpenAIRE**, **DOAJ** - Open repositories, aggregators and open-access journals
+  - **ChemRxiv** and **ACM Digital Library** - Searched through Crossref
+  - **Unpaywall** - Finds legal open-access PDFs for DOI downloads
 - **Standardized Output**: Papers are returned in a consistent dictionary format via the `Paper` class.
 - **PDF Download**: Download papers directly to local storage.
 - **Paper Reading**: Extract and read text from downloaded PDFs.
@@ -150,6 +155,7 @@ The following optional environment variables can be set to enhance functionality
 |----------|----------|-------------|------------|
 | `SEMANTIC_SCHOLAR_API_KEY` | No | API key for Semantic Scholar (higher rate limits) | Sign up at [semantic scholar](https://www.semanticscholar.org/product/api#api-key) |
 | `CORE_API_KEY` | No | API key for CORE repository access | Sign up at [core.ac.uk](https://core.ac.uk/api-keys) |
+| `OPENALEX_API_KEY` | No | API key for OpenAlex; without one, requests share a small free daily budget per IP address | Sign up at [openalex.org](https://openalex.org) |
 
 **Note:** All platforms work without API keys, but some may have lower rate limits or reduced functionality when unauthenticated.
 
@@ -270,13 +276,19 @@ We welcome contributions! Here's how to get started:
 | IACR ePrint | Done | Yes | Yes | Cryptography |
 | PMC | Done | Yes | Yes | Full-text biomedical |
 | HAL | Done | Yes | Yes | French open archive |
+| SSRN | Done | Yes | No | Via OpenAlex; SSRN blocks downloads |
+| OpenReview | Done | Yes | No | OpenReview blocks downloads |
+| Zenodo | Done | Yes | No | Open repository |
+| OpenAIRE | Done | Yes | No | European aggregator |
+| DOAJ | Done | Yes | No | Open-access journals |
+| ChemRxiv | Done | Yes | No | Via Crossref |
+| ACM | Done | Yes | No | Via Crossref, metadata only |
 
 ### Future Platforms
 
 - Science Direct
 - Springer Link
 - IEEE Xplore
-- ACM Digital Library
 - JSTOR
 - ResearchGate
 
