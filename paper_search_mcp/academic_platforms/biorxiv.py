@@ -58,6 +58,8 @@ class BioRxivSearcher(PaperSource):
                     response = self.session.get(url, timeout=self.timeout)
                     response.raise_for_status()
                     data = response.json()
+                    if category and data['messages'][0]['category'] == 'all':
+                        raise ValueError(f"Unknown bioRxiv category '{query}'. bioRxiv search lists recent papers in a subject category (e.g. 'cell biology'); it does not support keyword search.")
                     collection = data.get('collection', [])
                     for item in collection:
                         try:

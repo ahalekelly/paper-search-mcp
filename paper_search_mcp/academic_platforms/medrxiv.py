@@ -59,6 +59,8 @@ class MedRxivSearcher(PaperSource):
                     response = self.session.get(url, timeout=self.timeout)
                     response.raise_for_status()
                     data = response.json()
+                    if category and data['messages'][0]['category'] == 'all':
+                        raise ValueError(f"Unknown medRxiv category '{query}'. medRxiv search lists recent papers in a subject category (e.g. 'cardiovascular medicine'); it does not support keyword search.")
                     collection = data.get('collection', [])
                     for item in collection:
                         try:

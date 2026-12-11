@@ -133,10 +133,11 @@ def sync_search(searcher, query: str, max_results: int, **kwargs) -> List[Dict]:
 # Tool definitions
 @mcp.tool()
 async def search_arxiv(query: str, max_results: int = 10) -> List[Dict]:
-    """Search academic papers from arXiv.
+    """Search academic papers from arXiv, ranked by relevance.
 
     Args:
-        query: Search query string (e.g., 'machine learning').
+        query: arXiv query. Bare words match any field and are OR'd; use field
+            prefixes and AND to narrow (e.g., 'all:transformer AND ti:pruning').
         max_results: Maximum number of papers to return (default: 10).
     Returns:
         List of paper metadata in dictionary format.
@@ -169,10 +170,12 @@ async def search_pubmed(query: str, max_results: int = 10) -> List[Dict]:
 
 @mcp.tool()
 async def search_biorxiv(query: str, max_results: int = 10) -> List[Dict]:
-    """Search academic papers from bioRxiv.
+    """List bioRxiv papers from the last 30 days in one subject category, oldest first.
+
+    bioRxiv has no keyword search; an unknown category returns an error.
 
     Args:
-        query: Search query string (e.g., 'machine learning').
+        query: Subject category name (e.g., 'cell biology').
         max_results: Maximum number of papers to return (default: 10).
     Returns:
         List of paper metadata in dictionary format.
@@ -187,10 +190,12 @@ async def search_biorxiv(query: str, max_results: int = 10) -> List[Dict]:
 
 @mcp.tool()
 async def search_medrxiv(query: str, max_results: int = 10) -> List[Dict]:
-    """Search academic papers from medRxiv.
+    """List medRxiv papers from the last 30 days in one subject category, oldest first.
+
+    medRxiv has no keyword search; an unknown category returns an error.
 
     Args:
-        query: Search query string (e.g., 'machine learning').
+        query: Subject category name (e.g., 'cardiovascular medicine').
         max_results: Maximum number of papers to return (default: 10).
     Returns:
         List of paper metadata in dictionary format.
