@@ -10,7 +10,7 @@ import requests
 import xml.etree.ElementTree as ET
 from ..paper import Paper
 from ..http_status import raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import os
 import logging
 import re

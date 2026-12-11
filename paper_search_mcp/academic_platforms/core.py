@@ -9,7 +9,7 @@ from datetime import datetime
 import requests
 import os
 from ..paper import Paper
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import logging
 import time
 

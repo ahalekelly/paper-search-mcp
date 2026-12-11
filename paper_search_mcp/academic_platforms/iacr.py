@@ -7,7 +7,7 @@ import random
 from ..paper import Paper
 from ..http_status import raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
 import logging
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import os
 
 logger = logging.getLogger(__name__)
@@ -263,7 +263,7 @@ class IACRSearcher(PaperSource):
             with open(pdf_path, "wb") as f:
                 f.write(pdf_response.content)
 
-            # Extract text using PyPDF2
+            # Extract text using pypdf
             reader = PdfReader(pdf_path)
             text = ""
 
@@ -373,7 +373,7 @@ class IACRSearcher(PaperSource):
             try:
                 keyword_elements = soup.select("a.badge.bg-secondary.keyword")
                 keywords = [elem.get_text(strip=True) for elem in keyword_elements]
-            except:
+            except Exception:
                 keywords = []
 
             # Find history entries

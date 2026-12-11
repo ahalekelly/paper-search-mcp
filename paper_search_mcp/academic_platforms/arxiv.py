@@ -1,11 +1,12 @@
 # paper_search_mcp/sources/arxiv.py
 from typing import List
 from datetime import datetime
+import time
 import requests
 import feedparser
 from ..paper import Paper
-from ..http_status import raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
-from PyPDF2 import PdfReader
+from ..http_status import HttpStatusError, raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
+from pypdf import PdfReader
 import os
 
 class PaperSource:
@@ -21,7 +22,9 @@ class PaperSource:
 
 class ArxivSearcher(PaperSource):
     """Searcher for arXiv papers"""
-    BASE_URL = "http://export.arxiv.org/api/query"
+    BASE_URL = "https://export.arxiv.org/api/query"
+    MIN_INTERVAL = 3.0  # arXiv API terms of use: at most one request every 3 seconds
+    _last_request = 0.0
 
     def search(self, query: str, max_results: int = 10) -> List[Paper]:
         """Search arXiv for papers.
@@ -41,8 +44,13 @@ class ArxivSearcher(PaperSource):
             'sortOrder': 'descending'
         }
         try:
+            time.sleep(max(0.0, ArxivSearcher._last_request + self.MIN_INTERVAL - time.monotonic()))
+            ArxivSearcher._last_request = time.monotonic()
             response = requests.get(self.BASE_URL, params=params, timeout=30)
             raise_for_status(response, "arXiv search failed")
+            if response.content.startswith(b"Rate exceeded"):
+                # arXiv signals its rate limit with HTTP 200 and this plain-text body, which parses as zero results.
+                raise HttpStatusError("arXiv search failed: rate limited ('Rate exceeded.'). Try again in a few minutes.")
             feed = feedparser.parse(response.content)
 
             for entry in feed.entries:

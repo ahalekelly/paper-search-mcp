@@ -4,13 +4,14 @@ Simple wrapper adapted from scihub.py for downloading PDFs via Sci-Hub.
 """
 from pathlib import Path
 import re
+from urllib.parse import urljoin
 import hashlib
 import logging
 from typing import Optional
 
 import requests
 from bs4 import BeautifulSoup
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from paper_search_mcp.http_status import is_pdf_response
 
@@ -138,29 +139,14 @@ class SciHubFetcher:
                 src = embed.get('src') if hasattr(embed, 'get') else None
                 logging.debug(f"Embed src: {src}")
                 if src and isinstance(src, str):
-                    if src.startswith('//'):
-                        pdf_url = 'https:' + src
-                        logging.debug(f"Returning PDF URL: {pdf_url}")
-                        return pdf_url
-                    elif src.startswith('/'):
-                        pdf_url = base_url + src
-                        logging.debug(f"Returning PDF URL: {pdf_url}")
-                        return pdf_url
-                    else:
-                        logging.debug(f"Returning PDF URL: {src}")
-                        return src
+                    return urljoin(response.url, src)
 
             # Look for iframe with PDF (fallback)
             iframe = soup.find('iframe')
             if iframe:
                 src = iframe.get('src') if hasattr(iframe, 'get') else None
                 if src and isinstance(src, str):
-                    if src.startswith('//'):
-                        return 'https:' + src
-                    elif src.startswith('/'):
-                        return base_url + src
-                    else:
-                        return src
+                    return urljoin(response.url, src)
 
             # Look for download button with onclick
             for button in soup.find_all('button'):
@@ -169,24 +155,15 @@ class SciHubFetcher:
                     # Extract URL from onclick JavaScript
                     url_match = re.search(r"location\.href='([^']+)'", onclick)
                     if url_match:
-                        url = url_match.group(1)
-                        if url.startswith('//'):
-                            return 'https:' + url
-                        elif url.startswith('/'):
-                            return base_url + url
-                        else:
-                            return url
+                        return urljoin(response.url, url_match.group(1))
 
             # Look for direct download links
             for link in soup.find_all('a'):
                 href = link.get('href', '') if hasattr(link, 'get') else ''
-                if isinstance(href, str) and href and ('pdf' in href.lower() or href.endswith('.pdf')):
-                    if href.startswith('//'):
-                        return 'https:' + href
-                    elif href.startswith('/'):
-                        return base_url + href
-                    elif href.startswith('http'):
-                        return href
+                if isinstance(href, str) and href and 'pdf' in href.lower():
+                    # Mirrors redirect to other content hosts (e.g. sci-hub.ru -> sci-net.xyz), so resolve
+                    # against the final URL, not the mirror's.
+                    return urljoin(response.url, href)
 
             return None
 

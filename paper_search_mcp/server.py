@@ -1,5 +1,7 @@
 # paper_search_mcp/server.py
 import asyncio
+import threading
+import time
 from typing import List, Dict, Optional
 import os
 import logging
@@ -1570,8 +1572,17 @@ async def pmid_cross_read(
         return {"error": f"pmid_cross_read failed for {pmid}: {type(e).__name__}: {e}", "attempts": []}
 
 
+def _exit_when_orphaned() -> None:
+    """Exit once the MCP client that spawned this stdio server dies; otherwise orphaned servers pile up."""
+    parent = os.getppid()
+    while os.getppid() == parent:
+        time.sleep(5)
+    os._exit(0)
+
+
 def main():
     """Entry point for uvx and CLI execution."""
+    threading.Thread(target=_exit_when_orphaned, daemon=True).start()
     mcp.run(transport="stdio")
 
 

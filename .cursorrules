@@ -10,7 +10,7 @@ This is a Python-based MCP (Model Context Protocol) server for searching and dow
 - **MCP Framework**: FastMCP (mcp[cli])
 - **Package Manager**: UV (modern Python package manager)
 - **Testing**: pytest
-- **Key Dependencies**: requests, feedparser, PyPDF2, beautifulsoup4, lxml, httpx
+- **Key Dependencies**: requests, feedparser, pypdf, beautifulsoup4, lxml, httpx
 
 ## Project Structure
 

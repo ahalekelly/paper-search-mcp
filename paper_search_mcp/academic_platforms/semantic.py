@@ -6,7 +6,7 @@ import time
 import random
 from ..paper import Paper
 import logging
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 import os
 import re
 
@@ -63,8 +63,10 @@ class SemanticSearcher(PaperSource):
             }
         )
 
-    def _parse_date(self, date_str: str) -> Optional[datetime]:
+    def _parse_date(self, date_str: Optional[str]) -> Optional[datetime]:
         """Parse date from Semantic Scholar format (e.g., '2025-06-02')"""
+        if not date_str:
+            return None
         try:
             return datetime.strptime(date_str.strip(), "%Y-%m-%d")
         except ValueError:
@@ -369,7 +371,7 @@ class SemanticSearcher(PaperSource):
             with open(pdf_path, "wb") as f:
                 f.write(pdf_response.content)
 
-            # Extract text using PyPDF2
+            # Extract text using pypdf
             reader = PdfReader(pdf_path)
             text = ""
 

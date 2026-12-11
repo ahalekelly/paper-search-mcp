@@ -5,7 +5,7 @@ import requests
 import time
 import random
 from ..paper import Paper
-from ..http_status import raise_for_status, raise_if_http_error
+from ..http_status import CONTACT_EMAIL, raise_for_status, raise_if_http_error
 import logging
 
 logger = logging.getLogger(__name__)
@@ -27,7 +27,7 @@ class CrossRefSearcher(PaperSource):
     BASE_URL = "https://api.crossref.org"
     
     # User agent for polite API usage as per CrossRef etiquette
-    USER_AGENT = "paper-search-mcp/0.1.3 (https://github.com/Dragonatorul/paper-search-mcp; mailto:paper-search@example.org)"
+    USER_AGENT = f"paper-search-mcp (https://github.com/ahalekelly/paper-search-mcp; mailto:{CONTACT_EMAIL})"
     
     def __init__(self):
         self.session = requests.Session()
@@ -35,6 +35,7 @@ class CrossRefSearcher(PaperSource):
             'User-Agent': self.USER_AGENT,
             'Accept': 'application/json'
         })
+        self.session.params = {'mailto': CONTACT_EMAIL}
     
     def search(self, query: str, max_results: int = 10, **kwargs) -> List[Paper]:
         """
@@ -64,9 +65,6 @@ class CrossRefSearcher(PaperSource):
             if 'order' in kwargs:
                 params['order'] = kwargs['order']
                 
-            # Add polite pool parameter
-            params['mailto'] = 'paper-search@example.org'
-            
             url = f"{self.BASE_URL}/works"
             response = self.session.get(url, params=params, timeout=30)
             
@@ -284,9 +282,7 @@ class CrossRefSearcher(PaperSource):
         """
         try:
             url = f"{self.BASE_URL}/works/{doi}"
-            params = {'mailto': 'paper-search@example.org'}
-            
-            response = self.session.get(url, params=params, timeout=30)
+            response = self.session.get(url, timeout=30)
             raise_for_status(response, f"CrossRef DOI lookup failed for {doi}")
             data = response.json()
             

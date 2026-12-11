@@ -10,7 +10,7 @@ import xml.etree.ElementTree as ET
 from typing import Callable, Dict, List, Tuple
 
 import requests
-from PyPDF2 import PdfReader
+from pypdf import PdfReader
 
 from .deduplication import normalize_doi
 from .academic_platforms.rxiv import PREPRINT_DOI_PREFIXES
