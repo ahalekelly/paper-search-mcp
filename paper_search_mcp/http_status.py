@@ -1,3 +1,5 @@
+import time
+
 import requests
 
 
@@ -24,7 +26,7 @@ def _message(context: str, response: requests.Response) -> str:
     if response.status_code == 429:
         if context.startswith("Semantic Scholar"):
             return f"{context}: rate limited ({status}). {SEMANTIC_SCHOLAR_429_NOTE}"
-        return f"{context}: rate limited ({status})"
+        return f"{context}: rate limited ({status}). Try again in a few minutes."
     if response.status_code >= 500:
         return f"{context}: remote service error ({status})"
 
@@ -53,3 +55,33 @@ def is_pdf_response(response: requests.Response) -> bool:
 def non_pdf_error(response: requests.Response) -> str:
     content_type = response.headers.get("Content-Type", "unknown")
     return f"Error: URL returned non-PDF content (Content-Type: {content_type}). Paper may be paywalled or gated."
+
+
+RETRY_WAITS = (5, 15, 45)
+RETRY_STATUSES = {429, 500, 502, 503, 504}
+RETRYABLE_ERRORS = (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError)
+
+
+def get_with_retry(session: requests.Session, url: str, **kwargs) -> requests.Response:
+    """GET url, retrying rate limits (429), server errors (5xx), timeouts and dropped connections.
+
+    Waits 5s, 15s, then 45s, longer if a response's Retry-After asks, and stops waiting once the total would
+    pass sum(RETRY_WAITS); the final attempt's response is returned and its network error raised.
+    medRxiv's Cloudflare rate limit answers 429 with Retry-After: 0 and clears in seconds to a few minutes.
+    """
+    waited = 0
+    for backoff in RETRY_WAITS:
+        try:
+            response = session.get(url, **kwargs)
+        except RETRYABLE_ERRORS:
+            wait = backoff
+        else:
+            if response.status_code not in RETRY_STATUSES:
+                return response
+            retry_after = response.headers.get("Retry-After", "")
+            wait = max(backoff, int(retry_after) if retry_after.isdigit() else 0)
+        if waited + wait > sum(RETRY_WAITS):
+            break
+        time.sleep(wait)
+        waited += wait
+    return session.get(url, **kwargs)

@@ -1,4 +1,5 @@
 # paper_search_mcp/server.py
+import asyncio
 from typing import List, Dict, Optional
 import os
 import logging
@@ -282,7 +283,7 @@ async def download_biorxiv(
     """
     try:
         save_path = await _resolve_save_path(save_path, ctx)
-        result = biorxiv_searcher.download_pdf(paper_id, save_path)
+        result = await asyncio.to_thread(biorxiv_searcher.download_pdf, paper_id, save_path)
         return _apply_filename(result, filename)
     except Exception as e:
         logger.error(f"download_biorxiv failed: {e}")
@@ -307,7 +308,7 @@ async def download_medrxiv(
     """
     try:
         save_path = await _resolve_save_path(save_path, ctx)
-        result = medrxiv_searcher.download_pdf(paper_id, save_path)
+        result = await asyncio.to_thread(medrxiv_searcher.download_pdf, paper_id, save_path)
         return _apply_filename(result, filename)
     except Exception as e:
         logger.error(f"download_medrxiv failed: {e}")
@@ -384,7 +385,7 @@ async def read_biorxiv_paper(paper_id: str, save_path: str = "./downloads") -> s
         str: The extracted text content of the paper.
     """
     try:
-        return biorxiv_searcher.read_paper(paper_id, save_path)
+        return await asyncio.to_thread(biorxiv_searcher.read_paper, paper_id, save_path)
     except Exception as e:
         logger.error(f"read_biorxiv_paper failed: {e}")
         return f"Failed to read bioRxiv paper {paper_id}: {type(e).__name__}: {e}"
@@ -401,7 +402,7 @@ async def read_medrxiv_paper(paper_id: str, save_path: str = "./downloads") -> s
         str: The extracted text content of the paper.
     """
     try:
-        return medrxiv_searcher.read_paper(paper_id, save_path)
+        return await asyncio.to_thread(medrxiv_searcher.read_paper, paper_id, save_path)
     except Exception as e:
         logger.error(f"read_medrxiv_paper failed: {e}")
         return f"Failed to read medRxiv paper {paper_id}: {type(e).__name__}: {e}"
@@ -1466,8 +1467,8 @@ async def doi_cross_download(
     """
     try:
         save_path = await _resolve_save_path(save_path, ctx)
-        result = cross_source.doi_download(
-            doi, save_path,
+        result = await asyncio.to_thread(
+            cross_source.doi_download, doi, save_path,
             biorxiv_searcher, medrxiv_searcher, semantic_searcher,
             openalex_searcher, scihub_fetcher,
         )
@@ -1497,8 +1498,8 @@ async def doi_cross_read(
     """
     try:
         save_path = await _resolve_save_path(save_path, ctx)
-        return cross_source.doi_read(
-            doi, save_path,
+        return await asyncio.to_thread(
+            cross_source.doi_read, doi, save_path,
             biorxiv_searcher, medrxiv_searcher, semantic_searcher,
             openalex_searcher, scihub_fetcher,
         )

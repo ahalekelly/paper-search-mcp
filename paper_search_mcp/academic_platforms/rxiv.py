@@ -1,5 +1,6 @@
 """bioRxiv and medRxiv preprints: keyword search through Europe PMC, PDFs from the preprint server."""
 import os
+import re
 from datetime import datetime
 from typing import List
 
@@ -7,7 +8,7 @@ import requests
 from bs4 import BeautifulSoup
 from PyPDF2 import PdfReader
 
-from ..http_status import raise_for_status, raise_if_http_error, is_pdf_response, non_pdf_error
+from ..http_status import get_with_retry, raise_for_status, is_pdf_response, non_pdf_error
 from ..paper import Paper
 
 EUROPE_PMC_SEARCH_URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
@@ -22,7 +23,6 @@ def _strip_html(text: str) -> str:
 class RxivSearcher:
     """Searcher for one openRxiv server, named as Europe PMC spells its publisher ('bioRxiv' or 'medRxiv')."""
 
-    max_retries = 3
     timeout = 30
 
     def __init__(self, server: str):
@@ -35,6 +35,15 @@ class RxivSearcher:
 
     def search(self, query: str, max_results: int = 10) -> List[Paper]:
         """Search the server's preprints by keyword, ranked by relevance."""
+        depth = 0
+        for char in re.sub(r'\\.|"[^"]*"', "", query):  # Lucene ignores escaped and quoted parentheses
+            if char == '"':
+                raise ValueError(f"Unterminated quote in query: {query}")
+            depth += {"(": 1, ")": -1}.get(char, 0)
+            if depth < 0:
+                break
+        if depth != 0:
+            raise ValueError(f"Unbalanced parentheses in query: {query}")
         params = {
             "query": f'SRC:PPR AND PUBLISHER:"{self.server}" AND ({query})',
             "format": "json",
@@ -73,22 +82,15 @@ class RxivSearcher:
         headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
         }
-        last_error = None
-        for _ in range(self.max_retries):
-            try:
-                response = self.session.get(pdf_url, timeout=self.timeout, headers=headers)
-                response.raise_for_status()
-                if not is_pdf_response(response):
-                    return non_pdf_error(response)
-                os.makedirs(save_path, exist_ok=True)
-                output_file = f"{save_path}/{paper_id.replace('/', '_')}.pdf"
-                with open(output_file, 'wb') as f:
-                    f.write(response.content)
-                return output_file
-            except requests.exceptions.RequestException as e:
-                last_error = e
-        raise_if_http_error(last_error, f"{self.server} PDF download failed for {paper_id}")
-        return f"Failed to download {self.server} PDF after {self.max_retries} attempts for {paper_id}: {type(last_error).__name__}: {last_error}"
+        response = get_with_retry(self.session, pdf_url, timeout=self.timeout, headers=headers)
+        raise_for_status(response, f"{self.server} PDF download failed for {paper_id}")
+        if not is_pdf_response(response):
+            return non_pdf_error(response)
+        os.makedirs(save_path, exist_ok=True)
+        output_file = f"{save_path}/{paper_id.replace('/', '_')}.pdf"
+        with open(output_file, 'wb') as f:
+            f.write(response.content)
+        return output_file
 
     def read_paper(self, paper_id: str, save_path: str = "./downloads") -> str:
         """Extract the text of a preprint's PDF, downloading it first if needed."""
