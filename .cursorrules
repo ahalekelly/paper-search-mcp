@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-This is a Python-based MCP (Model Context Protocol) server for searching and downloading academic papers from multiple sources. The project uses FastMCP for tool exposure and integrates with 16 academic platforms.
+This is a Python-based MCP (Model Context Protocol) server for searching and downloading academic papers from multiple sources. The project uses FastMCP for tool exposure and integrates with many academic platforms.
 
 ## Technology Stack
 
@@ -176,8 +176,6 @@ def download_pdf(self, paper_id: str, save_path: str) -> str:
 - **PubMed**: Abstracts only, no direct PDF access
 - **Semantic Scholar**: Rich API with citations/references
 - **OpenAlex**: Largest open bibliography, requires email attribution
-- **DBLP**: Computer science only, no abstracts, hosts metadata
-- **Google Scholar**: Web scraping, rate-limited, no native download
 - **Sci-Hub**: Legal gray area, use for legitimate research only
 
 ## Environment Variables

@@ -13,6 +13,7 @@ import requests
 from PyPDF2 import PdfReader
 
 from .deduplication import normalize_doi
+from .academic_platforms.rxiv import PREPRINT_DOI_PREFIXES
 
 logger = logging.getLogger(__name__)
 
@@ -82,7 +83,7 @@ def doi_download(
     assert doi, "doi must not be empty"
 
     sources: List[Source] = [("scihub", lambda: scihub.download_pdf(doi, save_path))]
-    if doi.startswith("10.1101/"):
+    if doi.startswith(PREPRINT_DOI_PREFIXES):
         sources.append(("biorxiv", lambda: biorxiv.download_pdf(doi, save_path)))
         sources.append(("medrxiv", lambda: medrxiv.download_pdf(doi, save_path)))
     sources.append(("openalex", lambda: _openalex_download_by_doi(openalex, doi, save_path)))

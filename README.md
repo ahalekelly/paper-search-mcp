@@ -36,17 +36,14 @@ A Model Context Protocol (MCP) server for searching and downloading academic pap
 - **Multi-Source Support**: Search and download papers from:
   - **arXiv** - Preprint papers in physics, math, computer science, and more
   - **PubMed** - Biomedical and life sciences literature
-  - **bioRxiv** - Preprints in biology and life sciences
-  - **medRxiv** - Preprints in medicine and health sciences
+  - **bioRxiv** - Preprints in biology and life sciences (searched through Europe PMC)
+  - **medRxiv** - Preprints in medicine and health sciences (searched through Europe PMC)
   - **Semantic Scholar** - AI-powered academic search with citations and references
   - **OpenAlex** - Open index of scholarly papers with rich metadata
   - **CrossRef** - DOI-based metadata search
   - **IACR ePrint Archive** - Cryptography and security papers
   - **PubMed Central (PMC)** - Full-text biomedical papers
   - **HAL** - French open archive for multidisciplinary research
-  - **SSRN** - Social sciences research network
-  - **DBLP** - Computer science bibliography
-  - **Google Scholar** - Web-based academic search (PDF download via Sci-Hub)
 - **Standardized Output**: Papers are returned in a consistent dictionary format via the `Paper` class.
 - **PDF Download**: Download papers directly to local storage.
 - **Paper Reading**: Extract and read text from downloaded PDFs.
@@ -265,17 +262,14 @@ We welcome contributions! Here's how to get started:
 |----------|--------|--------|----------|-------|
 | arXiv | Done | Yes | Yes | Preprint server |
 | PubMed | Done | Yes | No | Abstracts only |
-| bioRxiv | Done | Yes | Yes | Biology preprints |
-| medRxiv | Done | Yes | Yes | Medicine preprints |
+| bioRxiv | Done | Yes | Yes | Biology preprints, searched through Europe PMC |
+| medRxiv | Done | Yes | Yes | Medicine preprints, searched through Europe PMC |
 | Semantic Scholar | Done | Yes | Yes | AI-powered, citations |
 | OpenAlex | Done | Yes | Yes | Rich metadata |
 | CrossRef | Done | Yes | No | DOI-based |
 | IACR ePrint | Done | Yes | Yes | Cryptography |
 | PMC | Done | Yes | Yes | Full-text biomedical |
 | HAL | Done | Yes | Yes | French open archive |
-| SSRN | Done | Yes | Yes | Social sciences |
-| DBLP | Done | Yes | No | CS bibliography |
-| Google Scholar | Done | Yes | No | Web-based |
 
 ### Future Platforms
 

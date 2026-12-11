@@ -169,7 +169,7 @@ class IACRSearcher(PaperSource):
 
         try:
             # Construct search parameters
-            params = {"q": query}
+            params = {"q": query, "relevance": "on"}
 
             # Make request
             response = self.session.get(self.IACR_SEARCH_URL, params=params)

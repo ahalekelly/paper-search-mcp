@@ -2,7 +2,7 @@
 
 ## Project
 
-Paper Search MCP is a Python-based Model Context Protocol server that enables LLMs to search and download academic papers from 16+ academic sources including arXiv, PubMed, Semantic Scholar, OpenAlex, and more.
+Paper Search MCP is a Python-based Model Context Protocol server that enables LLMs to search and download academic papers from academic sources including arXiv, PubMed, Semantic Scholar, OpenAlex, and more.
 
 ## Tech Stack
 
