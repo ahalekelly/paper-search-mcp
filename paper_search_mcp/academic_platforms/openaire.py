@@ -26,11 +26,11 @@ class OpenAIRESearcher:
         date = product.get("publicationDate")
         return Paper(
             paper_id=product["id"],
-            title=product["mainTitle"],
+            title=product.get("mainTitle", ""),
             authors=[a["fullName"] for a in product.get("authors") or []],
             abstract=" ".join(product.get("descriptions") or []),
             doi=doi,
-            published_date=datetime.strptime(date, "%Y-%m-%d") if date else datetime.min,
+            published_date=datetime.strptime((date + "-01-01")[:10], "%Y-%m-%d") if date else datetime.min,
             pdf_url="",
             url=f"https://doi.org/{doi}" if doi else (urls[0] if urls else ""),
             source="openaire",

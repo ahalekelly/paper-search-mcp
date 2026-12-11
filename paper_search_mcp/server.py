@@ -147,7 +147,7 @@ async def search_arxiv(query: str, max_results: int = 10) -> List[Dict]:
         List of paper metadata in dictionary format.
     """
     try:
-        papers = sync_search(arxiv_searcher, query, max_results)
+        papers = await asyncio.to_thread(sync_search, arxiv_searcher, query, max_results)
         return papers if papers else []
     except Exception as e:
         logger.error(f"search_arxiv failed: {e}")

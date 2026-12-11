@@ -1,6 +1,7 @@
 # paper_search_mcp/sources/arxiv.py
 from typing import List
 from datetime import datetime
+import threading
 import time
 import requests
 import feedparser
@@ -25,6 +26,7 @@ class ArxivSearcher(PaperSource):
     BASE_URL = "https://export.arxiv.org/api/query"
     MIN_INTERVAL = 3.0  # arXiv API terms of use: at most one request every 3 seconds
     _last_request = 0.0
+    _pace_lock = threading.Lock()
 
     def search(self, query: str, max_results: int = 10) -> List[Paper]:
         """Search arXiv for papers.
@@ -44,8 +46,9 @@ class ArxivSearcher(PaperSource):
             'sortOrder': 'descending'
         }
         try:
-            time.sleep(max(0.0, ArxivSearcher._last_request + self.MIN_INTERVAL - time.monotonic()))
-            ArxivSearcher._last_request = time.monotonic()
+            with ArxivSearcher._pace_lock:
+                time.sleep(max(0.0, ArxivSearcher._last_request + self.MIN_INTERVAL - time.monotonic()))
+                ArxivSearcher._last_request = time.monotonic()
             response = requests.get(self.BASE_URL, params=params, timeout=30)
             raise_for_status(response, "arXiv search failed")
             if response.content.startswith(b"Rate exceeded"):

@@ -495,7 +495,8 @@ class OpenAlexSearcher:
 
         try:
             os.makedirs(save_path, exist_ok=True)
-            response = self.session.get(pdf_url, timeout=30)
+            # Not self.session: its params carry the contact email and API key, which publishers must not see.
+            response = requests.get(pdf_url, headers=self.session.headers, timeout=30)
             raise_for_status(response, f"OpenAlex PDF download failed for {paper_id}")
 
             if not is_pdf_response(response):

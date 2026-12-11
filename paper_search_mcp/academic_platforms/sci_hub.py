@@ -160,7 +160,7 @@ class SciHubFetcher:
             # Look for direct download links
             for link in soup.find_all('a'):
                 href = link.get('href', '') if hasattr(link, 'get') else ''
-                if isinstance(href, str) and href and 'pdf' in href.lower():
+                if isinstance(href, str) and 'pdf' in href.lower() and not href.startswith(('#', 'javascript:')):
                     # Mirrors redirect to other content hosts (e.g. sci-hub.ru -> sci-net.xyz), so resolve
                     # against the final URL, not the mirror's.
                     return urljoin(response.url, href)

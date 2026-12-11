@@ -29,7 +29,8 @@ class ZenodoSearcher:
             authors=[c["name"] for c in meta["creators"]],
             abstract=meta.get("description", ""),
             doi=record.get("doi", ""),
-            published_date=datetime.strptime(meta["publication_date"][:10], "%Y-%m-%d"),
+            # Zenodo allows partial dates such as "2024" and "2024-05".
+            published_date=datetime.strptime((meta["publication_date"] + "-01-01")[:10], "%Y-%m-%d"),
             pdf_url=pdfs[0] if pdfs else "",
             url=record["links"]["self_html"],
             source="zenodo",

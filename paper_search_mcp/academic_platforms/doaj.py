@@ -25,13 +25,15 @@ class DOAJSearcher:
         bib = result["bibjson"]
         doi = next((i["id"] for i in bib.get("identifier", []) if i["type"].lower() == "doi"), "")
         links = [link["url"] for link in bib.get("link", []) if link.get("type") == "fulltext"]
+        month = str(bib.get("month", ""))  # DOAJ months include "12", "December" and "0"
+        year = str(bib.get("year", ""))
         return Paper(
             paper_id=result["id"],
             title=bib["title"],
             authors=[a["name"] for a in bib.get("author", []) if "name" in a],
             abstract=bib.get("abstract", ""),
             doi=doi,
-            published_date=datetime(int(bib["year"]), int(bib.get("month") or 1), 1),
+            published_date=datetime(int(year), int(month) if month.isdigit() and 1 <= int(month) <= 12 else 1, 1) if year.isdigit() else datetime.min,
             pdf_url="",
             url=links[0] if links else f"https://doaj.org/article/{result['id']}",
             source="doaj",

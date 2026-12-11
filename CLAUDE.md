@@ -90,8 +90,8 @@ async def search_<platform>(query: str, max_results: int = 10, **kwargs) -> List
 
 ### Error Handling
 
-- Search methods return empty list `[]` on error
-- Download/read methods return error message string
+- Search methods raise on HTTP and parse errors; the server tools turn exceptions into `{"error": ...}` results
+- Download/read methods return an error message string when no PDF is available
 - All tools are async but wrap sync searchers via `sync_search()` helper
 
 ## Development Workflow

@@ -7,13 +7,14 @@ and what the others returned.
 import os
 import logging
 import xml.etree.ElementTree as ET
+from urllib.parse import quote
 from typing import Callable, Dict, List, Tuple
 
 import requests
 from pypdf import PdfReader
 
 from .deduplication import normalize_doi
-from .http_status import CONTACT_EMAIL, get_with_retry, is_pdf_response, raise_for_status
+from .http_status import CONTACT_EMAIL, is_pdf_response, raise_for_status
 from .academic_platforms.rxiv import PREPRINT_DOI_PREFIXES
 
 logger = logging.getLogger(__name__)
@@ -73,12 +74,16 @@ def _openalex_download_by_doi(openalex, doi: str, save_path: str) -> str:
 
 def _unpaywall_download(doi: str, save_path: str) -> str:
     """Download the first legal open-access PDF that Unpaywall lists for a DOI and that serves a PDF."""
-    response = requests.get(UNPAYWALL_URL + doi, params={"email": CONTACT_EMAIL}, timeout=30)
+    response = requests.get(UNPAYWALL_URL + quote(doi, safe="/"), params={"email": CONTACT_EMAIL}, timeout=30)
     raise_for_status(response, f"Unpaywall lookup failed for {doi}")
     pdf_urls = [loc["url_for_pdf"] for loc in response.json()["oa_locations"] if loc.get("url_for_pdf")]
     failures = []
     for url in pdf_urls:
-        pdf = get_with_retry(requests.Session(), url, timeout=60)
+        try:
+            pdf = requests.get(url, timeout=30)
+        except requests.RequestException as e:
+            failures.append(f"{url}: {type(e).__name__}")
+            continue
         if pdf.status_code != 200 or not is_pdf_response(pdf):
             failures.append(f"{url}: HTTP {pdf.status_code} {pdf.headers.get('Content-Type', '')}")
             continue
